@@ -23,18 +23,4 @@
             <version>3.46.0.0</version>
         </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <!-- Lets you run the app with: mvn compile exec:java -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.1.0</version>
-                <configuration>
-                    <mainClass>com.javier.Main</mainClass>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 </project>

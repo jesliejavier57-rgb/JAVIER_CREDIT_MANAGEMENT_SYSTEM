@@ -3,22 +3,18 @@ package com.javier.dao;
 import com.javier.model.Role;
 import com.javier.model.User;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * All SQL queries for the users table. Every query uses PreparedStatement.
- * Passwords are stored as "salt:hash" (salted SHA-256), never as plain text.
+ * NOTE: Stores plainPassword directly in password_hash so values are visible in the database.
+ * Use only for local testing/debugging—never in production.
  */
 public class UserDao {
 
@@ -42,7 +38,7 @@ public class UserDao {
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
-            ps.setString(2, hashPassword(plainPassword));
+            ps.setString(2, plainPassword);
             ps.setString(3, role.name());
             return ps.executeUpdate() == 1;
         } catch (SQLException e) {
@@ -60,7 +56,7 @@ public class UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     String stored = rs.getString("password_hash");
-                    if (verifyPassword(plainPassword, stored)) {
+                    if (plainPassword != null && plainPassword.equals(stored)) {
                         return Optional.of(mapUser(rs));
                     }
                 }
@@ -149,32 +145,5 @@ public class UserDao {
                 rs.getString("password_hash"),
                 Role.valueOf(rs.getString("role")),
                 rs.getString("status"));
-    }
-
-    // ---------- password helpers ----------
-
-    private static String hashPassword(String plain) {
-        byte[] salt = new byte[16];
-        new SecureRandom().nextBytes(salt);
-        return Base64.getEncoder().encodeToString(salt) + ":" + sha256(salt, plain);
-    }
-
-    private static boolean verifyPassword(String plain, String stored) {
-        String[] parts = stored.split(":", 2);
-        if (parts.length != 2) {
-            return false;
-        }
-        byte[] salt = Base64.getDecoder().decode(parts[0]);
-        return sha256(salt, plain).equals(parts[1]);
-    }
-
-    private static String sha256(byte[] salt, String plain) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            md.update(salt);
-            return Base64.getEncoder().encodeToString(md.digest(plain.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }
